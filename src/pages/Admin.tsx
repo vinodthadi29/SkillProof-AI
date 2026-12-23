@@ -3,7 +3,8 @@ import {
   ResponsiveContainer, PieChart, Pie, Cell, Tooltip, Legend,
   BarChart, Bar, XAxis, YAxis, CartesianGrid,
 } from 'recharts';
-import { Users, ScanSearch, ShieldAlert, Activity } from 'lucide-react';
+import { Users, ScanSearch, ShieldAlert, Activity, Briefcase, ClipboardList, CalendarClock, BadgeCheck } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { fetchAdminStats, fetchUsers, setUserRole } from '../lib/api';
 import type { AdminStats } from '../lib/types';
 import type { Profile } from '../lib/supabase';
@@ -66,6 +67,32 @@ export function AdminPage() {
         <StatCard icon={<ScanSearch className="h-5 w-5" />} label="Analyses run" value={stats.total_analyses} accent="ink" />
         <StatCard icon={<Activity className="h-5 w-5" />} label="Avg authenticity" value={stats.avg_score} accent="brand" />
         <StatCard icon={<ShieldAlert className="h-5 w-5" />} label="High-risk verdicts" value={stats.risk_distribution.high_risk ?? 0} accent="rose" />
+      </div>
+
+      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Link to="/admin/jobs" className="transition-transform hover:-translate-y-0.5">
+          <StatCard icon={<Briefcase className="h-5 w-5" />} label="Open jobs" value={stats.published_jobs} sub={`${stats.total_jobs} total postings`} />
+        </Link>
+        <Link to="/admin/applications" className="transition-transform hover:-translate-y-0.5">
+          <StatCard icon={<ClipboardList className="h-5 w-5" />} label="Applications" value={stats.total_applications} sub={`${stats.applications_by_status?.UNDER_REVIEW ?? 0} under review`} accent="ink" />
+        </Link>
+        <Link to="/admin/applications" className="transition-transform hover:-translate-y-0.5">
+          <StatCard icon={<CalendarClock className="h-5 w-5" />} label="Upcoming interviews" value={stats.upcoming_interviews} accent="amber" />
+        </Link>
+        <StatCard icon={<BadgeCheck className="h-5 w-5" />} label="Hired" value={stats.hired_count} accent="brand" />
+      </div>
+
+      <div className="mb-6 grid gap-3 sm:grid-cols-4">
+        {(['APPLIED', 'UNDER_REVIEW', 'SHORTLISTED', 'INTERVIEW', 'OFFERED', 'HIRED', 'REJECTED', 'WITHDRAWN'] as const).map((status) => (
+          <Link
+            key={status}
+            to={`/admin/applications?status=${status}`}
+            className="card flex items-center justify-between px-4 py-3 text-sm transition-colors hover:border-brand-200"
+          >
+            <span className="font-medium text-ink-600">{status.replace('_', ' ').toLowerCase()}</span>
+            <span className="font-display text-lg font-bold text-ink-900">{stats.applications_by_status?.[status] ?? 0}</span>
+          </Link>
+        ))}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
