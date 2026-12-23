@@ -1,0 +1,17 @@
+{
+  "projectId": "61511797",
+  "functions": {
+    "admin-set-role": {
+      "hasChanged": false,
+      "hash": "91e9aa26db8d988405fe636b1a268d254fbaefbdf34ab70768f11b501404bfaf"
+    },
+    "admin-stats": {
+      "hasChanged": false,
+      "hash": "8bbce5432f403b255cdb5ce1a9ac0aff4c63512ad1f85631579baf51cd81ae8d"
+    },
+    "ml-infer": {
+      "hasChanged": false,
+      "hash": "4bc3bbbe82c19f51bef3f4414d6d04d5d48a038f9ab72b991355dd6cb1941cba"
+    }
+  }
+}

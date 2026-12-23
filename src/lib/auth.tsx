@@ -14,6 +14,8 @@ interface AuthContextValue extends AuthState {
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
   signUp: (email: string, password: string, fullName: string) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
+  resetPassword: (email: string) => Promise<{ error: string | null }>;
+  homePath: string;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -77,7 +79,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await supabase.auth.signOut();
   }
 
-  return <AuthContext.Provider value={{ ...state, signIn, signUp, signOut }}>{children}</AuthContext.Provider>;
+  async function resetPassword(email: string) {
+    const { error } = await supabase.auth.resetPasswordForEmail(email);
+    return { error: error ? error.message : null };
+  }
+
+  const homePath = state.profile?.role === 'admin' ? '/admin' : '/dashboard';
+
+  return (
+    <AuthContext.Provider value={{ ...state, signIn, signUp, signOut, resetPassword, homePath }}>
+      {children}
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuth(): AuthContextValue {
