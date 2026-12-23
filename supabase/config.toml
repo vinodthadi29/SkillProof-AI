@@ -1,0 +1,8 @@
+[functions.ml-infer]
+verify_jwt = true
+
+[functions.admin-stats]
+verify_jwt = true
+
+[functions.admin-set-role]
+verify_jwt = true
