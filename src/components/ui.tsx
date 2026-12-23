@@ -135,6 +135,37 @@ export function StatCard({
   );
 }
 
+/* ---------------- StatusBadge ---------------- */
+
+export function StatusBadge({ status }: { status: string }) {
+  const styles: Record<string, string> = {
+    APPLIED: 'bg-ink-100 text-ink-700 border-ink-200',
+    UNDER_REVIEW: 'bg-sky-50 text-sky-700 border-sky-200',
+    SHORTLISTED: 'bg-brand-50 text-brand-700 border-brand-200',
+    INTERVIEW: 'bg-amber-50 text-amber-700 border-amber-200',
+    OFFERED: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    HIRED: 'bg-brand-100 text-brand-800 border-brand-300',
+    REJECTED: 'bg-rose-50 text-rose-700 border-rose-200',
+    WITHDRAWN: 'bg-ink-100 text-ink-500 border-ink-200',
+    PUBLISHED: 'bg-brand-50 text-brand-700 border-brand-200',
+    DRAFT: 'bg-ink-100 text-ink-600 border-ink-200',
+    CLOSED: 'bg-amber-50 text-amber-700 border-amber-200',
+    ARCHIVED: 'bg-ink-100 text-ink-500 border-ink-200',
+    ANALYSIS: 'bg-brand-50 text-brand-700 border-brand-200',
+    GITHUB: 'bg-sky-50 text-sky-700 border-sky-200',
+    MANUAL: 'bg-ink-100 text-ink-600 border-ink-200',
+  };
+  return (
+    <span
+      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+        styles[status] ?? 'bg-ink-100 text-ink-600 border-ink-200'
+      }`}
+    >
+      {status.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())}
+    </span>
+  );
+}
+
 /* ---------------- RiskBadge ---------------- */
 export function RiskBadge({ risk }: { risk: AnalysisRecord['risk_category'] }) {
   return (

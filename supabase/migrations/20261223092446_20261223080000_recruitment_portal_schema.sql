@@ -291,8 +291,8 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 BEGIN
-  INSERT INTO public.audit_logs (user_id, action, resource, details)
-  VALUES (auth.uid(), p_action, COALESCE(p_target::text, ''), p_details);
+  INSERT INTO public.audit_logs (actor_id, action, target_id, details)
+  VALUES (auth.uid(), p_action, p_target, p_details);
 END $$;
 
 -- ============================================================
@@ -335,8 +335,8 @@ BEGIN
   INSERT INTO public.application_status_history (application_id, previous_status, new_status, changed_by, note)
   VALUES (v_app_id, NULL, 'APPLIED', auth.uid(), 'Application submitted');
 
-  INSERT INTO public.audit_logs (user_id, action, resource, details)
-  VALUES (auth.uid(), 'application.created', p_job_id::text, jsonb_build_object('application_id', v_app_id));
+  INSERT INTO public.audit_logs (actor_id, action, target_id, details)
+  VALUES (auth.uid(), 'application.created', v_app_id, jsonb_build_object('job_id', p_job_id));
 
   INSERT INTO public.notifications (user_id, title, body, link)
   SELECT p.id, 'New application received', 'New application received for "' || v_job.title || '"', '/admin/applications'
@@ -398,8 +398,8 @@ BEGIN
   INSERT INTO public.application_status_history (application_id, previous_status, new_status, changed_by, note)
   VALUES (p_application_id, v_app.status, p_new_status, auth.uid(), p_note);
 
-  INSERT INTO public.audit_logs (user_id, action, resource, details)
-  VALUES (auth.uid(), 'application.status_changed', p_application_id::text,
+  INSERT INTO public.audit_logs (actor_id, action, target_id, details)
+  VALUES (auth.uid(), 'application.status_changed', p_application_id,
           jsonb_build_object('from', v_app.status, 'to', p_new_status));
 
   INSERT INTO public.notifications (user_id, title, body, link)
@@ -440,8 +440,8 @@ BEGIN
   INSERT INTO public.application_status_history (application_id, previous_status, new_status, changed_by, note)
   VALUES (p_application_id, v_app.status, 'WITHDRAWN', auth.uid(), 'Withdrawn by candidate');
 
-  INSERT INTO public.audit_logs (user_id, action, resource, details)
-  VALUES (auth.uid(), 'application.withdrawn', p_application_id::text, '{}'::jsonb);
+  INSERT INTO public.audit_logs (actor_id, action, target_id, details)
+  VALUES (auth.uid(), 'application.withdrawn', p_application_id, '{}'::jsonb);
 
   INSERT INTO public.notifications (user_id, title, body, link)
   SELECT p.id, 'Application withdrawn',
@@ -486,7 +486,14 @@ END $$;
 DROP POLICY IF EXISTS "jobs_select_published" ON public.jobs;
 CREATE POLICY "jobs_select_published" ON public.jobs
 FOR SELECT TO authenticated
-USING (status = 'PUBLISHED' OR public.is_admin());
+USING (
+    status <> 'DRAFT'
+    OR public.is_admin()
+    OR EXISTS (
+      SELECT 1 FROM public.applications a
+      WHERE a.job_id = jobs.id AND a.candidate_id = auth.uid()
+    )
+  );
 
 DROP POLICY IF EXISTS "jobs_insert_admin" ON public.jobs;
 CREATE POLICY "jobs_insert_admin" ON public.jobs
@@ -573,7 +580,16 @@ USING (user_id = auth.uid() OR public.is_admin());
 DROP POLICY IF EXISTS "skill_evidence_insert" ON public.skill_evidence;
 CREATE POLICY "skill_evidence_insert" ON public.skill_evidence
 FOR INSERT TO authenticated
-WITH CHECK (user_id = auth.uid());
+WITH CHECK (
+  user_id = auth.uid()
+  AND (
+    analysis_id IS NULL
+    OR EXISTS (
+      SELECT 1 FROM public.analyses a
+      WHERE a.id = analysis_id AND a.user_id = auth.uid()
+    )
+  )
+);
 
 DROP POLICY IF EXISTS "skill_evidence_delete" ON public.skill_evidence;
 CREATE POLICY "skill_evidence_delete" ON public.skill_evidence
@@ -658,7 +674,13 @@ USING (user_id = auth.uid());
 DROP POLICY IF EXISTS "saved_jobs_insert" ON public.saved_jobs;
 CREATE POLICY "saved_jobs_insert" ON public.saved_jobs
 FOR INSERT TO authenticated
-WITH CHECK (user_id = auth.uid());
+WITH CHECK (
+  user_id = auth.uid()
+  AND EXISTS (
+    SELECT 1 FROM public.jobs j
+    WHERE j.id = job_id AND (j.status <> 'DRAFT' OR public.is_admin())
+  )
+);
 
 DROP POLICY IF EXISTS "saved_jobs_delete" ON public.saved_jobs;
 CREATE POLICY "saved_jobs_delete" ON public.saved_jobs
@@ -674,12 +696,12 @@ GRANT SELECT, INSERT, DELETE ON public.resumes TO authenticated;
 GRANT SELECT, INSERT ON public.skills TO authenticated;
 GRANT SELECT, INSERT, DELETE ON public.candidate_skills TO authenticated;
 GRANT SELECT, INSERT, DELETE ON public.skill_evidence TO authenticated;
-GRANT SELECT, UPDATE ON public.applications TO authenticated;
+GRANT SELECT ON public.applications TO authenticated;
+GRANT UPDATE (recruiter_notes, authenticity_score) ON public.applications TO authenticated;
 GRANT SELECT ON public.application_status_history TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.interviews TO authenticated;
 GRANT SELECT, UPDATE, DELETE ON public.notifications TO authenticated;
 GRANT SELECT, INSERT, DELETE ON public.saved_jobs TO authenticated;
-GRANT INSERT ON public.audit_logs TO authenticated;
 
 GRANT EXECUTE ON FUNCTION public.apply_to_job(uuid, text, uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.update_application_status(uuid, text, text) TO authenticated;
@@ -724,8 +746,19 @@ CREATE POLICY "resumes_bucket_delete_owner" ON storage.objects
 FOR DELETE TO authenticated
 USING (bucket_id = 'resumes' AND (storage.foldername(name))[1] = auth.uid()::text);
 
+DROP POLICY IF EXISTS "resumes_bucket_select_admin" ON storage.objects;
+CREATE POLICY "resumes_bucket_select_admin" ON storage.objects
+FOR SELECT TO authenticated
+USING (bucket_id = 'resumes' AND public.is_admin());
+
 -- ============================================================
 -- column-restricted profile updates
 -- ============================================================
+DROP POLICY IF EXISTS "update_own_profile_name" ON public.profiles;
+CREATE POLICY "update_own_profile_name" ON public.profiles
+FOR UPDATE TO authenticated
+USING (id = auth.uid())
+WITH CHECK (id = auth.uid());
+
 REVOKE UPDATE ON public.profiles FROM authenticated;
 GRANT UPDATE (full_name) ON public.profiles TO authenticated;

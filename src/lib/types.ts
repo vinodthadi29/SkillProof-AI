@@ -53,6 +53,13 @@ export interface AdminStats {
   daily_analyses: { date: string; count: number; avg_score: number }[];
   recent_analyses: AnalysisRecord[];
   recent_logs: { id: string; action: string; created_at: string; details: Record<string, unknown> }[];
+  jobs_by_status: Partial<Record<'DRAFT' | 'PUBLISHED' | 'CLOSED' | 'ARCHIVED', number>>;
+  applications_by_status: Record<string, number>;
+  total_jobs: number;
+  published_jobs: number;
+  total_applications: number;
+  upcoming_interviews: number;
+  hired_count: number;
 }
 
 export function riskLabel(risk: AnalysisRecord['risk_category']): string {

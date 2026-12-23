@@ -1,30 +1,21 @@
-import axios from 'axios';
 import { supabase } from './supabase';
 import type { AnalysisResult, InferInput, AdminStats, AnalysisRecord, AnalysisSignal } from './types';
 
-const api = axios.create({ baseURL: `${import.meta.env.VITE_SUPABASE_URL}/functions/v1` });
-
-api.interceptors.request.use(async (config) => {
-  const { data } = await supabase.auth.getSession();
-  config.headers.Authorization = `Bearer ${data.session?.access_token ?? import.meta.env.VITE_SUPABASE_ANON_KEY}`;
-  return config;
-});
-
-function unwrapError(err: unknown): never {
-  if (axios.isAxiosError(err)) {
-    const msg = (err.response?.data as { error?: string } | undefined)?.error;
-    throw new Error(msg || `Request failed (${err.response?.status ?? 'network'})`);
-  }
-  throw err;
-}
+/*
+ * Every privileged operation is a Postgres RPC (SECURITY DEFINER with its own
+ * authorization checks) or a table query constrained by Row Level Security.
+ * No service-role key ever reaches the browser.
+ */
 
 export async function runAnalysis(input: InferInput): Promise<AnalysisResult> {
-  try {
-    const res = await api.post('/ml-infer', input);
-    return res.data as AnalysisResult;
-  } catch (err) {
-    unwrapError(err);
-  }
+  const { data, error } = await supabase.rpc('run_analysis', {
+    p_resume_text: input.resume_text,
+    p_github_username: input.github_username,
+    p_project_explanation: input.project_explanation,
+    p_behavioral_consent: input.behavioral_consent,
+  });
+  if (error) throw new Error(error.message || 'Analysis failed. Please try again.');
+  return data as AnalysisResult;
 }
 
 export async function fetchMyAnalyses(): Promise<AnalysisRecord[]> {
@@ -47,13 +38,20 @@ export async function fetchAnalysisSignals(analysisId: string): Promise<Analysis
   return (data ?? []) as AnalysisSignal[];
 }
 
+export async function fetchAnalysisById(analysisId: string): Promise<AnalysisRecord | null> {
+  const { data, error } = await supabase
+    .from('analyses')
+    .select('*')
+    .eq('id', analysisId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return (data as AnalysisRecord) ?? null;
+}
+
 export async function fetchAdminStats(): Promise<AdminStats> {
-  try {
-    const res = await api.get('/admin-stats');
-    return res.data as AdminStats;
-  } catch (err) {
-    unwrapError(err);
-  }
+  const { data, error } = await supabase.rpc('admin_stats');
+  if (error) throw new Error(error.message);
+  return data as AdminStats;
 }
 
 export async function fetchUsers() {
@@ -63,9 +61,6 @@ export async function fetchUsers() {
 }
 
 export async function setUserRole(userId: string, role: 'candidate' | 'admin') {
-  try {
-    await api.post('/admin-set-role', { user_id: userId, role });
-  } catch (err) {
-    unwrapError(err);
-  }
+  const { error } = await supabase.rpc('admin_set_role', { p_user_id: userId, p_role: role });
+  if (error) throw new Error(error.message || 'Role change failed');
 }
